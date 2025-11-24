@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Home Inventory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-heading { font-family: 'Poppins', sans-serif; }
+        .view-section { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .category-scroll::-webkit-scrollbar { height: 4px; }
+        .category-scroll::-webkit-scrollbar-track { background: #f1f1f1; }
+        .category-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-gray-900 h-screen flex justify-center overflow-hidden selection:bg-blue-100">
+
+    <div class="w-full max-w-md bg-white h-full relative shadow-2xl flex flex-col border-x border-gray-100">
+
+        <!-- HEADER -->
+        <div class="bg-white p-5 pb-2 sticky top-0 z-20 border-b border-gray-50 flex-none">
+            <div class="flex justify-between items-center mb-5">
+                <div>
+                    <h1 id="header-title" class="text-2xl font-extrabold text-gray-800 tracking-tight flex items-center gap-2">
+                        Home Inventory
+                        <span id="status-badge" class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full tracking-wide uppercase cursor-pointer hover:opacity-80" onclick="setupLocalFile()">Local</span>
+                    </h1>
+                    <p id="header-subtitle" class="text-gray-400 text-xs font-medium tracking-wide mt-0.5"><span id="item-count" class="text-gray-600 font-bold">0</span> items stored</p>
+                </div>
+                <div class="flex gap-2" id="header-actions">
+                    <button onclick="setupLocalFile()" id="btn-file-sync" class="p-2.5 bg-gray-50 rounded-xl text-gray-500 hover:bg-purple-50 hover:text-purple-600 transition-all active:scale-95" title="Connect Local File">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" x2="12" y1="18" y2="12"/><line x1="9" x2="15" y1="15" y2="15"/></svg>
+                    </button>
+                    <button onclick="exportZip()" class="p-2.5 bg-gray-50 rounded-xl text-gray-500 hover:bg-green-50 hover:text-green-600 transition-all active:scale-95" title="Export Zip">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    </button>
+                    <button onclick="triggerImport()" class="p-2.5 bg-gray-50 rounded-xl text-gray-500 hover:bg-blue-50 hover:text-blue-600 transition-all active:scale-95" title="Import Zip">
+                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                    </button>
+                    <input type="file" id="import-file" class="hidden" accept=".zip" onchange="handleZipImport(this)">
+                </div>
+            </div>
+
+            <div id="search-bar-container" class="relative mb-4 group">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400 group-focus-within:text-blue-500 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </div>
+                <input type="text" id="search-input" placeholder="Find anything..." class="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-100 rounded-2xl text-gray-700 placeholder-gray-400 focus:ring-2 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all font-medium">
+            </div>
+
+            <div id="categories-container" class="flex items-center w-full pb-1">
+                <div class="flex-1 overflow-x-auto category-scroll min-w-0 pb-2">
+                    <div id="category-list" class="flex gap-2 pr-2"></div>
+                </div>
+                <div class="flex-none pl-2 border-l border-gray-100 bg-white z-10 pb-2 flex gap-1">
+                     <button onclick="toggleManageCategories()" id="btn-manage-cat" class="p-2 rounded-full bg-gray-50 text-gray-500 hover:bg-gray-200 font-bold shadow-sm transition-all active:scale-90" title="Manage Categories">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </button>
+                     <button onclick="addNewCategoryPrompt()" class="p-2 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold shadow-sm transition-all active:scale-90" title="Add Category">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN SCROLL AREA -->
+        <div class="flex-1 overflow-y-auto p-4 pb-28 scrollbar-hide bg-gray-50/50" id="main-scroll-area">
+            <div id="view-search" class="view-section active">
+                <div id="inventory-list" class="space-y-3"></div>
+                <div id="empty-state" class="hidden text-center py-12 opacity-50">
+                    <p class="text-gray-500 font-medium">No items found</p>
+                </div>
+            </div>
+
+            <div id="view-history" class="view-section">
+                <div id="history-list" class="space-y-4 relative before:absolute before:left-[19px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200 ml-2"></div>
+                <div id="empty-history" class="hidden flex flex-col items-center justify-center h-64 text-gray-400">
+                    <p class="text-sm font-medium">No history yet</p>
+                </div>
+            </div>
+
+            <div id="view-form" class="view-section">
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-100">
+                    <div class="relative w-full h-64 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 overflow-hidden cursor-pointer mb-6 group hover:border-blue-400 transition-colors" onclick="document.getElementById('photo-upload').click()">
+                        <img id="preview-image" class="w-full h-full object-cover hidden">
+                        <!-- Modified Image Actions Overlay -->
+                        <div id="image-actions" class="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/60 to-transparent flex justify-between items-end hidden">
+                             <span class="text-white text-xs font-medium drop-shadow-md">Tap to change</span>
+                             <div class="flex gap-2">
+                                 <!-- Remove Button -->
+                                 <button onclick="removeImage(event)" class="bg-red-500/80 hover:bg-red-600 text-white p-2 rounded-lg backdrop-blur-md transition-colors" title="Remove Photo">
+                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                 </button>
+                                 <!-- Download Button -->
+                                 <button onclick="downloadImage(event)" class="bg-white/20 hover:bg-white/40 text-white p-2 rounded-lg backdrop-blur-md" title="Download">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                                 </button>
+                             </div>
+                        </div>
+                        <div id="upload-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 group-hover:text-blue-500 transition-colors">
+                            <span class="text-sm font-semibold">Add Photo</span>
+                        </div>
+                        <input type="file" id="photo-upload" class="hidden" accept="image/*" onchange="handleImage(this)">
+                    </div>
+
+                    <div class="space-y-5">
+                        <div id="lending-banner" class="hidden bg-orange-50 border border-orange-100 rounded-xl p-4 flex justify-between items-center">
+                            <div>
+                                <p class="text-[10px] font-bold text-orange-400 uppercase tracking-wider">Borrowed By</p>
+                                <p id="borrower-display" class="font-bold text-orange-800 text-lg font-heading">Name</p>
+                            </div>
+                            <button onclick="returnItem()" class="bg-white text-orange-600 border border-orange-200 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:bg-orange-50">Return</button>
+                        </div>
+
+                        <div><label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Item Name</label><input type="text" id="inp-name" placeholder="e.g. Winter Gloves" class="w-full text-xl font-bold text-gray-800 border-b-2 border-gray-100 py-2 focus:border-blue-500 outline-none bg-transparent font-heading"></div>
+                        <div><label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Category</label><div class="relative"><select id="inp-category" class="w-full mt-1 p-3.5 bg-gray-50 rounded-xl font-semibold text-gray-700 outline-none border border-gray-100 focus:border-blue-500 appearance-none"></select></div></div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Room</label><div class="relative"><select id="inp-room" class="w-full mt-1 p-3.5 bg-gray-50 rounded-xl font-semibold text-gray-700 outline-none border border-gray-100 focus:border-blue-500 appearance-none" onchange="updateFurnitureDropdown()"></select></div></div>
+                            <div><label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Furniture</label><div class="relative"><select id="inp-furniture" class="w-full mt-1 p-3.5 bg-gray-50 rounded-xl font-semibold text-gray-700 outline-none border border-gray-100 focus:border-blue-500 appearance-none"></select></div></div>
+                        </div>
+                        <div><label class="text-xs font-bold text-gray-400 uppercase tracking-wider ml-1">Specific Spot</label><input type="text" id="inp-spot" placeholder="e.g. Top Shelf" class="w-full mt-1 p-3.5 bg-gray-50 rounded-xl text-gray-700 outline-none border border-gray-100 focus:border-blue-500"></div>
+
+                        <div id="lend-action-area" class="pt-2 border-t border-gray-100 mt-2">
+                            <button onclick="lendItem()" class="w-full py-3 rounded-xl border-2 border-dashed border-blue-100 text-blue-500 font-bold text-sm hover:bg-blue-50 hover:border-blue-300 transition flex justify-center items-center gap-2">Lend to someone</button>
+                        </div>
+                        
+                        <div class="pt-2 border-t border-gray-100">
+                            <p class="text-xs text-gray-400 font-medium cursor-pointer hover:text-blue-600 hover:underline flex items-center gap-1 mt-2" onclick="toggleAddLocation()">+ Add new Room or Furniture</p>
+                            <div id="add-location-area" class="hidden mt-3 p-4 bg-blue-50/50 rounded-2xl space-y-4 border border-blue-100/50">
+                                <div><label class="text-[10px] font-bold text-blue-400 uppercase">New Room</label><div class="flex gap-2 mt-1"><input id="new-room-name" type="text" placeholder="e.g. Attic" class="flex-1 p-2 rounded-lg border border-blue-200 text-sm outline-none focus:border-blue-500 bg-white"><button onclick="addNewRoom()" class="bg-blue-600 text-white px-3 rounded-lg font-bold text-xs shadow-sm hover:bg-blue-700">Add</button></div></div>
+                                <div><label class="text-[10px] font-bold text-blue-400 uppercase">New Furniture</label><div class="flex gap-2 mt-1"><input id="new-furn-name" type="text" placeholder="e.g. Vintage Trunk" class="flex-1 p-2 rounded-lg border border-blue-200 text-sm outline-none focus:border-blue-500 bg-white"><button onclick="addNewFurniture()" class="bg-blue-600 text-white px-3 rounded-lg font-bold text-xs shadow-sm hover:bg-blue-700">Add</button></div></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-3 mt-8 pt-4 border-t border-gray-50">
+                        <button id="btn-delete" onclick="deleteCurrentItem()" class="hidden p-4 bg-red-50 text-red-500 rounded-2xl hover:bg-red-100 transition"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
+                        <button onclick="saveItem()" class="flex-1 bg-blue-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 hover:bg-blue-700 transition active:scale-95 font-heading">Save Item</button>
+                        <button onclick="switchView('search')" class="px-6 bg-gray-100 text-gray-600 font-bold rounded-2xl hover:bg-gray-200 transition font-heading">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAV -->
+        <div class="fixed bottom-0 w-full max-w-md bg-white/90 backdrop-blur-lg border-t border-gray-200 flex justify-around items-center p-4 pb-6 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.03)]">
+            <button onclick="switchView('search')" class="flex flex-col items-center gap-1 text-blue-600 nav-btn transition-colors" id="nav-search">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span class="text-[10px] font-bold uppercase tracking-wider font-heading">Find</span>
+            </button>
+            <button onclick="openAddForm()" class="bg-blue-600 text-white p-4 rounded-full shadow-xl shadow-blue-300 -mt-12 border-[6px] border-gray-50 hover:scale-105 active:scale-95 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button onclick="switchView('history')" class="flex flex-col items-center gap-1 text-gray-400 nav-btn transition-colors" id="nav-history">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span class="text-[10px] font-bold uppercase tracking-wider font-heading">History</span>
+            </button>
+        </div>
+        
+        <div id="toast" class="fixed bottom-24 left-1/2 transform -translate-x-1/2 bg-gray-900/90 backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 transition-all duration-300 opacity-0 translate-y-10 pointer-events-none z-50">
+            <span id="toast-msg" class="font-semibold text-sm font-heading">Action successful</span>
+        </div>
+    </div>
+
+    <script>
+        // --- IDB WRAPPER ---
+        const idb = {
+            db: null,
+            init: () => new Promise((resolve) => {
+                const request = indexedDB.open('homeInventoryDB', 1);
+                request.onupgradeneeded = (e) => e.target.result.createObjectStore('config');
+                request.onsuccess = (e) => { idb.db = e.target.result; resolve(); };
+                request.onerror = (e) => console.error(e);
+            }),
+            get: (key) => new Promise((resolve) => {
+                if(!idb.db) return resolve(null);
+                const tx = idb.db.transaction('config', 'readonly');
+                const req = tx.objectStore('config').get(key);
+                req.onsuccess = () => resolve(req.result);
+            }),
+            set: (key, val) => new Promise((resolve) => {
+                if(!idb.db) return resolve();
+                const tx = idb.db.transaction('config', 'readwrite');
+                tx.objectStore('config').put(val, key);
+                tx.oncomplete = () => resolve();
+            })
+        };
+
+        const DEFAULTS = { items: [], rooms: { 'Living Room': ['TV Console', 'Bookshelf'], 'Kitchen': ['Pantry', 'Fridge'], 'Garage': ['Red Toolbox', 'Workbench'] }, categories: ['All', 'Electronics', 'Docs', 'Tools'], history: [] };
+        let state = {
+            items: JSON.parse(localStorage.getItem('hi_items')) || DEFAULTS.items,
+            rooms: JSON.parse(localStorage.getItem('hi_rooms')) || DEFAULTS.rooms,
+            categories: JSON.parse(localStorage.getItem('hi_categories')) || DEFAULTS.categories,
+            history: JSON.parse(localStorage.getItem('hi_history')) || DEFAULTS.history,
+            editingId: null, activeCategory: 'All', searchQuery: '', isManagingCats: false, fileHandle: null
+        };
+
+        async function init() {
+            await idb.init();
+            const savedHandle = await idb.get('fileHandle');
+            if(savedHandle) {
+                state.fileHandle = savedHandle;
+                updateStatus("Reconnect File", "orange");
+            }
+
+            renderCategories();
+            renderItems();
+            updateRoomDropdown();
+            updateCategoryDropdown();
+            document.getElementById('search-input').addEventListener('input', (e) => { state.searchQuery = e.target.value.toLowerCase(); renderItems(); });
+        }
+
+        // --- FILE SYSTEM (Persistence) ---
+        async function setupLocalFile() {
+            if (!window.showSaveFilePicker) { alert("Use Chrome/Edge for file sync."); return; }
+            try {
+                if (state.fileHandle) {
+                     const opts = { mode: 'readwrite' };
+                     if ((await state.fileHandle.queryPermission(opts)) === 'granted' || (await state.fileHandle.requestPermission(opts)) === 'granted') {
+                         updateStatus("Auto-Save ON", "purple");
+                         await saveToDisk();
+                         return;
+                     }
+                }
+                const handle = await window.showSaveFilePicker({ suggestedName: 'inventory.json', types: [{ description: 'JSON File', accept: {'application/json': ['.json']} }] });
+                state.fileHandle = handle;
+                await idb.set('fileHandle', handle);
+                updateStatus("Auto-Save ON", "purple");
+                await saveToDisk();
+                showToast("File Connected!");
+            } catch (err) { console.log("Cancelled"); }
+        }
+
+        function updateStatus(text, color) {
+            const badge = document.getElementById('status-badge');
+            badge.innerText = text;
+            badge.className = `text-[10px] font-bold bg-${color}-100 text-${color}-700 px-2 py-0.5 rounded-full tracking-wide uppercase cursor-pointer hover:opacity-80 whitespace-nowrap`;
+        }
+
+        async function saveToDisk() {
+            if (!state.fileHandle) return;
+            try {
+                const writable = await state.fileHandle.createWritable();
+                const { fileHandle, isManagingCats, ...cleanState } = state;
+                await writable.write(JSON.stringify(cleanState, null, 2));
+                await writable.close();
+            } catch (e) { console.error("Save failed", e); }
+        }
+
+        function persist() {
+            try {
+                localStorage.setItem('hi_items', JSON.stringify(state.items));
+                localStorage.setItem('hi_rooms', JSON.stringify(state.rooms));
+                localStorage.setItem('hi_categories', JSON.stringify(state.categories));
+                localStorage.setItem('hi_history', JSON.stringify(state.history));
+                saveToDisk();
+            } catch (e) { alert("Storage Limit Reached!"); }
+        }
+
+        // --- CATEGORY MANAGEMENT ---
+        function toggleManageCategories() {
+            state.isManagingCats = !state.isManagingCats;
+            const btn = document.getElementById('btn-manage-cat');
+            if(state.isManagingCats) {
+                btn.classList.add('bg-red-100', 'text-red-600');
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+            } else {
+                btn.classList.remove('bg-red-100', 'text-red-600');
+                btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+            }
+            renderCategories();
+        }
+
+        function deleteCategory(cat) {
+            if(confirm(`Delete category "${cat}"?`)) {
+                state.categories = state.categories.filter(c => c !== cat);
+                if(state.activeCategory === cat) state.activeCategory = 'All';
+                persist();
+                renderCategories();
+                updateCategoryDropdown();
+            }
+        }
+
+        function renameCategory(oldName) {
+            const newName = prompt("Rename category:", oldName);
+            if (newName && newName !== oldName && !state.categories.includes(newName)) {
+                const idx = state.categories.indexOf(oldName);
+                state.categories[idx] = newName;
+                state.items.forEach(item => { if (item.category === oldName) item.category = newName; });
+                persist();
+                renderCategories();
+                renderItems();
+                updateCategoryDropdown();
+            }
+        }
+
+        function renderCategories() {
+            const container = document.getElementById('category-list');
+            container.innerHTML = state.categories.map(cat => {
+                if(cat === 'All') {
+                    return `<button onclick="filterCategory('All')" class="whitespace-nowrap px-4 py-2 rounded-xl text-sm font-bold transition-all border border-transparent shadow-sm ${state.activeCategory === 'All' ? 'bg-blue-600 text-white shadow-blue-200' : 'bg-gray-50 text-gray-600 border-gray-100'}">All</button>`;
+                }
+                if(state.isManagingCats) {
+                    return `<div class="flex items-center bg-white border border-red-100 rounded-xl overflow-hidden shadow-sm mx-1 shrink-0"><span class="px-3 py-2 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50" onclick="renameCategory('${cat}')">${cat}</span><button onclick="deleteCategory('${cat}')" class="px-2 py-2 text-red-500 hover:bg-red-50 border-l border-red-50 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div>`;
+                }
+                return `<button onclick="filterCategory('${cat}')" class="whitespace-nowrap px-4 py-2 rounded-xl text-sm font-bold transition-all border border-transparent shadow-sm ${state.activeCategory === cat ? 'bg-blue-600 text-white shadow-blue-200' : 'bg-gray-50 text-gray-600 border-gray-100 hover:bg-gray-100'}">${cat}</button>`;
+            }).join('');
+        }
+
+        function addNewCategoryPrompt() { const name = prompt("New Category Name:"); if(name && !state.categories.includes(name)) { state.categories.push(name); persist(); renderCategories(); updateCategoryDropdown(); } }
+        function filterCategory(cat) { state.activeCategory = cat; renderCategories(); renderItems(); }
+        
+        // --- ITEM RENDERING ---
+        function renderItems() {
+            const list = document.getElementById('inventory-list');
+            const filtered = state.items.filter(item => {
+                const matchesSearch = item.name.toLowerCase().includes(state.searchQuery) || item.location.room.toLowerCase().includes(state.searchQuery);
+                const matchesCat = state.activeCategory === 'All' || item.category === state.activeCategory || (item.location && item.location.room === state.activeCategory);
+                return matchesSearch && matchesCat;
+            });
+            document.getElementById('item-count').innerText = state.items.length;
+            if (filtered.length === 0) { list.innerHTML = ''; document.getElementById('empty-state').classList.remove('hidden'); return; }
+            document.getElementById('empty-state').classList.add('hidden');
+            list.innerHTML = filtered.map(item => {
+                const isBorrowed = !!item.borrowedBy;
+                return `<div class="bg-white rounded-3xl p-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border ${isBorrowed ? 'border-orange-200 bg-orange-50/30' : 'border-transparent'} flex gap-4 relative group transition-all hover:shadow-md"><div class="flex-1 flex gap-4 cursor-pointer" onclick="editItem('${item.id}')"><div class="w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 flex-shrink-0 flex items-center justify-center text-2xl font-bold text-blue-500 bg-blue-50 relative">${item.image ? `<img src="${item.image}" class="w-full h-full object-cover">` : item.name.charAt(0).toUpperCase()}${isBorrowed ? '<div class="absolute inset-0 bg-orange-500/20 flex items-center justify-center"><div class="bg-orange-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm tracking-wide">LENT</div></div>' : ''}</div><div class="flex-1 flex flex-col justify-center py-1"><h3 class="font-heading font-bold text-gray-800 text-lg leading-tight pr-8 mb-1">${item.name}</h3><div class="flex flex-wrap gap-1 mb-1">${item.category && item.category !== 'All' ? `<span class="text-[9px] font-bold text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full uppercase tracking-wide">${item.category}</span>` : ''}</div>${isBorrowed ? `<div class="text-xs font-bold text-orange-600 mt-1 flex items-center gap-1"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> ${item.borrowedBy}</div>` : `<div class="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap font-medium"><span class="text-blue-600">${item.location.room}</span><span class="text-gray-300">•</span><span>${item.location.furniture}</span></div>`}</div></div><button onclick="quickDelete(event, '${item.id}')" class="absolute top-3 right-3 p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-full transition-all z-10"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></div>`;
+            }).join('');
+        }
+        
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const empty = document.getElementById('empty-history');
+            if(!state.history || state.history.length === 0) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+            list.innerHTML = state.history.map(entry => {
+                let icon='', color='';
+                if(entry.action==='create'){icon='<path d="M12 5v14M5 12h14"/>'; color='bg-blue-100 text-blue-600 border-blue-50';}
+                else if(entry.action==='delete'){icon='<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'; color='bg-red-100 text-red-600 border-red-50';}
+                else if(entry.action==='update'){icon='<polyline points="20 6 9 17 4 12"/>'; color='bg-gray-100 text-gray-600 border-gray-200';}
+                else if(entry.action==='lend'){icon='<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'; color='bg-orange-100 text-orange-600 border-orange-50';}
+                else {icon='<polyline points="9 11 12 14 22 4"/>'; color='bg-green-100 text-green-600 border-green-50';}
+                const label = entry.action.charAt(0).toUpperCase() + entry.action.slice(1) + ' Item';
+                return `<div class="relative pl-10 pb-4"><div class="absolute left-0 top-0 w-9 h-9 rounded-full border-4 border-white shadow-sm flex items-center justify-center z-10 ${color}"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></div><div class="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-100"><div class="flex justify-between items-start mb-1"><span class="text-sm font-bold text-gray-800 font-heading">${label}</span><span class="text-[10px] font-medium text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded">${new Date(entry.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span></div><p class="text-sm text-gray-600 font-medium">"${entry.itemName}"</p><p class="text-xs text-gray-400 mt-1">${new Date(entry.timestamp).toLocaleDateString()}</p></div></div>`;
+            }).join('');
+        }
+
+        // --- LOGIC HANDLERS ---
+        function saveItem() {
+            const name = document.getElementById('inp-name').value;
+            const room = document.getElementById('inp-room').value;
+            const category = document.getElementById('inp-category').value;
+            const furniture = document.getElementById('inp-furniture').value;
+            const spot = document.getElementById('inp-spot').value;
+            const imgSrc = document.getElementById('preview-image').src;
+            const hasImage = !document.getElementById('preview-image').classList.contains('hidden');
+
+            if (!name || !room) { alert("Enter Name & Room"); return; }
+            let existing = state.editingId ? state.items.find(i => i.id === state.editingId) : null;
+            
+            const newItem = {
+                id: state.editingId || Date.now().toString(),
+                name, image: hasImage ? imgSrc : null, category, location: { room, furniture, spot },
+                borrowedBy: existing ? existing.borrowedBy : undefined,
+                borrowedDate: existing ? existing.borrowedDate : undefined,
+                timestamp: new Date().toISOString()
+            };
+            if (state.editingId) { state.items = state.items.map(i => i.id === state.editingId ? newItem : i); addToHistory('update', name, room); } 
+            else { state.items.unshift(newItem); addToHistory('create', name, room); }
+            persist(); renderItems(); switchView('search'); showToast('Item Saved');
+        }
+
+        function switchView(viewName) { document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active')); document.querySelectorAll('.nav-btn').forEach(el => el.classList.replace('text-blue-600', 'text-gray-400')); const searchBar = document.getElementById('search-bar-container'); const cats = document.getElementById('categories-container'); const headerTitle = document.getElementById('header-title'); const headerSub = document.getElementById('header-subtitle'); if (viewName === 'search') { document.getElementById('view-search').classList.add('active'); document.getElementById('nav-search').classList.replace('text-gray-400', 'text-blue-600'); searchBar.classList.remove('hidden'); cats.classList.remove('hidden'); headerTitle.style.display='flex'; headerSub.style.display='block'; } else if (viewName === 'form') { document.getElementById('view-form').classList.add('active'); searchBar.classList.add('hidden'); cats.classList.add('hidden'); } else if (viewName === 'history') { document.getElementById('view-history').classList.add('active'); document.getElementById('nav-history').classList.replace('text-gray-400', 'text-blue-600'); searchBar.classList.add('hidden'); cats.classList.add('hidden'); headerTitle.style.display='none'; headerSub.style.display='none'; renderHistory(); } }
+        function lendItem() { const borrower = prompt("Who are you lending this to?"); if (borrower && state.editingId) { const item = state.items.find(i => i.id === state.editingId); if (item) { item.borrowedBy = borrower; item.borrowedDate = new Date().toISOString(); addToHistory('lend', item.name, `To: ${borrower}`); persist(); renderItems(); editItem(state.editingId); showToast(`Lent to ${borrower}`); } } }
+        function returnItem() { if (confirm("Mark item as returned?") && state.editingId) { const item = state.items.find(i => i.id === state.editingId); if (item) { const prevBorrower = item.borrowedBy; delete item.borrowedBy; delete item.borrowedDate; addToHistory('return', item.name, `From: ${prevBorrower}`); persist(); renderItems(); editItem(state.editingId); showToast("Item returned"); } } }
+        function deleteCurrentItem() { if(confirm("Delete this item?")) { const item = state.items.find(i => i.id === state.editingId); if(item) addToHistory('delete', item.name, item.location.room); state.items = state.items.filter(i => i.id !== state.editingId); persist(); renderItems(); switchView('search'); showToast('Item Deleted'); } }
+        function quickDelete(e, id) { e.stopPropagation(); if(confirm("Delete this item permanently?")) { const item = state.items.find(i => i.id === id); if(item) addToHistory('delete', item.name, item.location.room); state.items = state.items.filter(i => i.id !== id); persist(); renderItems(); showToast('Item deleted'); } }
+        function openAddForm() { state.editingId = null; clearForm(); document.getElementById('lending-banner').classList.add('hidden'); document.getElementById('lend-action-area').classList.add('hidden'); document.getElementById('btn-delete').classList.add('hidden'); switchView('form'); }
+        function editItem(id) { const item = state.items.find(i => i.id === id); if (!item) return; state.editingId = id; document.getElementById('inp-name').value = item.name; document.getElementById('inp-category').value = item.category || 'All'; document.getElementById('inp-room').value = item.location.room; updateFurnitureDropdown(); document.getElementById('inp-furniture').value = item.location.furniture; document.getElementById('inp-spot').value = item.location.spot; const imgPreview = document.getElementById('preview-image'); const placeholder = document.getElementById('upload-placeholder'); const actions = document.getElementById('image-actions'); if (item.image) { imgPreview.src = item.image; imgPreview.classList.remove('hidden'); actions.classList.remove('hidden'); placeholder.classList.add('hidden'); } else { imgPreview.classList.add('hidden'); actions.classList.add('hidden'); placeholder.classList.remove('hidden'); } const lendingBanner = document.getElementById('lending-banner'); const lendAction = document.getElementById('lend-action-area'); if (item.borrowedBy) { lendingBanner.classList.remove('hidden'); document.getElementById('borrower-display').innerText = item.borrowedBy; lendAction.classList.add('hidden'); } else { lendingBanner.classList.add('hidden'); lendAction.classList.remove('hidden'); } document.getElementById('btn-delete').classList.remove('hidden'); switchView('form'); }
+        function addNewRoom() { const name = document.getElementById('new-room-name').value.trim(); if (name && !state.rooms[name]) { state.rooms[name] = []; persist(); updateRoomDropdown(); document.getElementById('inp-room').value = name; updateFurnitureDropdown(); document.getElementById('new-room-name').value = ''; showToast('Room added'); } }
+        function addNewFurniture() { const room = document.getElementById('inp-room').value; const furnName = document.getElementById('new-furn-name').value.trim(); if (!room) { alert("Select Room first"); return; } if (furnName) { if (!state.rooms[room].includes(furnName)) { state.rooms[room].push(furnName); persist(); } updateFurnitureDropdown(); document.getElementById('inp-furniture').value = furnName; document.getElementById('new-furn-name').value = ''; showToast('Furniture added'); } }
+        function updateRoomDropdown() { const select = document.getElementById('inp-room'); const currentVal = select.value; select.innerHTML = '<option value="">Select Room...</option>' + Object.keys(state.rooms).map(r => `<option value="${r}">${r}</option>`).join(''); if (currentVal && state.rooms[currentVal]) select.value = currentVal; }
+        function updateFurnitureDropdown() { const room = document.getElementById('inp-room').value; const select = document.getElementById('inp-furniture'); if (!room) { select.innerHTML = '<option value="">Select Room first...</option>'; return; } const furnitureList = state.rooms[room] || []; select.innerHTML = '<option value="">Select Furniture...</option>' + furnitureList.map(f => `<option value="${f}">${f}</option>`).join(''); }
+        function updateCategoryDropdown() { const select = document.getElementById('inp-category'); const assignableCats = state.categories.filter(c => c !== 'All'); select.innerHTML = '<option value="">None</option>' + assignableCats.map(c => `<option value="${c}">${c}</option>`).join(''); }
+        function toggleAddLocation() { document.getElementById('add-location-area').classList.toggle('hidden'); }
+        function showToast(msg) { const toast = document.getElementById('toast'); document.getElementById('toast-msg').innerText = msg; toast.classList.remove('opacity-0', 'translate-y-10'); setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-10'); }, 2000); }
+        function addToHistory(action, itemName, location) { const entry = { id: Date.now(), action, itemName, location, timestamp: new Date().toISOString() }; state.history.unshift(entry); if(state.history.length > 50) state.history.pop(); persist(); }
+        function exportZip() { const zip = new JSZip(); const imagesFolder = zip.folder("images"); const exportData = { rooms: state.rooms, categories: state.categories, history: state.history, items: state.items.map(item => { if (item.image && item.image.startsWith('data:image')) { const filename = `${item.id}.jpg`; const base64Data = item.image.split(',')[1]; imagesFolder.file(filename, base64Data, {base64: true}); return { ...item, image: `images/${filename}` }; } return item; }) }; zip.file("inventory.json", JSON.stringify(exportData, null, 2)); zip.generateAsync({type:"blob"}).then(function(content) { const link = document.createElement('a'); link.href = URL.createObjectURL(content); link.download = "home_inventory_backup.zip"; link.click(); showToast("Zip Exported!"); }); }
+        function triggerImport() { document.getElementById('import-file').click(); }
+        async function handleZipImport(input) { const file = input.files[0]; if (!file) return; try { const zip = await JSZip.loadAsync(file); if (!zip.file("inventory.json")) { alert("Invalid zip."); return; } const jsonContent = await zip.file("inventory.json").async("string"); const data = JSON.parse(jsonContent); const hydratedItems = await Promise.all(data.items.map(async (item) => { if (item.image && item.image.startsWith('images/')) { const filename = item.image; if (zip.file(filename)) { const base64 = await zip.file(filename).async("base64"); return { ...item, image: `data:image/jpeg;base64,${base64}` }; } } return item; })); if(confirm(`Import ${hydratedItems.length} items?`)) { state.items = hydratedItems; state.rooms = data.rooms || state.rooms; state.categories = data.categories || state.categories; state.history = data.history || []; persist(); init(); showToast("Import successful!"); } } catch (e) { console.error(e); alert("Error reading zip."); } input.value = ''; }
+        function handleImage(input) { if (input.files && input.files[0]) { const reader = new FileReader(); reader.onload = function(e) { const img = new Image(); img.onload = function() { const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); const MAX_SIZE = 600; let width = img.width; let height = img.height; if (width > height) { if (width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; } } else { if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; } } canvas.width = width; canvas.height = height; ctx.drawImage(img, 0, 0, width, height); const dataUrl = canvas.toDataURL('image/jpeg', 0.6); document.getElementById('preview-image').src = dataUrl; document.getElementById('preview-image').classList.remove('hidden'); document.getElementById('image-actions').classList.remove('hidden'); document.getElementById('upload-placeholder').classList.add('hidden'); }; img.src = e.target.result; }; reader.readAsDataURL(input.files[0]); } }
+        
+        // REMOVE IMAGE LOGIC
+        function removeImage(event) {
+            event.stopPropagation();
+            const imgPreview = document.getElementById('preview-image');
+            imgPreview.src = '';
+            imgPreview.classList.add('hidden');
+            document.getElementById('image-actions').classList.add('hidden');
+            document.getElementById('upload-placeholder').classList.remove('hidden');
+            document.getElementById('photo-upload').value = '';
+        }
+
+        function downloadImage(event) { event.stopPropagation(); const imgSrc = document.getElementById('preview-image').src; if (!imgSrc) return; const name = document.getElementById('inp-name').value || 'item'; const link = document.createElement('a'); link.href = imgSrc; link.download = `shrinked_${name.replace(/\s+/g, '_')}.jpg`; document.body.appendChild(link); link.click(); document.body.removeChild(link); }
+        function clearForm() { document.getElementById('inp-name').value = ''; document.getElementById('inp-category').value = ''; document.getElementById('inp-room').value = ''; document.getElementById('inp-furniture').innerHTML = '<option value="">Select Room first...</option>'; document.getElementById('inp-spot').value = ''; document.getElementById('preview-image').classList.add('hidden'); document.getElementById('image-actions').classList.add('hidden'); document.getElementById('upload-placeholder').classList.remove('hidden'); }
+
+        init();
+    </script>
+</body>
+</html>
